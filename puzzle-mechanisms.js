@@ -5,12 +5,12 @@ const channel=o=>String(o.channel||'A').trim().slice(0,40)||'A';
 function linked(objects,o){return objects.filter(s=>inputs.includes(s.kind)&&channel(s)===channel(o));}
 function configuration(objects){
  const sources=objects.filter(o=>inputs.includes(o.kind)).map(o=>({id:o.id,kind:o.kind,initial:switches.includes(o.kind)&&o.logicInitial===true,duration:o.kind==='button'?Math.max(.1,Math.min(600,Number(o.logicDuration)||5)):0}));
- const rules=[];for(const o of objects.filter(o=>targets.includes(o.kind))){const a=linked(objects,o);if(!a.length)continue;if(o.kind==='door'&&!o.logicMode&&!o.logicLatch&&!a.some(s=>switches.includes(s.kind)))continue;
+ const rules=[];for(const o of objects.filter(o=>targets.includes(o.kind))){const a=linked(objects,o);if(!a.length)continue;if(o.kind==='door'&&!o.logicMode&&!o.logicLatch&&!o.dialogue?.length&&!a.some(s=>switches.includes(s.kind)))continue;
  const mode=['all','any','count'].includes(o.logicMode)?o.logicMode:'all';rules.push({id:o.id,inputs:a.map(s=>s.id),mode,minimum:Math.max(1,Math.min(a.length,Math.floor(Number(o.logicMinimum)||1))),latch:o.logicLatch===true});}
  return {sources,rules};
 }
-function create(objects,P,Logic){const config=configuration(objects),logic=Logic.create(config),managed=new Set(config.rules.map(r=>r.id));let last=logic.snapshot();
- function apply(bodies){const state=logic.snapshot();for(const o of objects){if(switches.includes(o.kind)){o.logicOn=!!state.values[o.id];o.logicRemaining=state.timers[o.id]||0;}else if(o.kind==='door'&&managed.has(o.id)){o.open=logic.output(o.id)||(o.open&&bodies.some(b=>P.overlap(b,o)));}else if(o.kind==='spike'){o.logicOn=managed.has(o.id)?(o.logicInvert===true?logic.output(o.id):!logic.output(o.id)):true;}}last=state;}
+function create(objects,P,Logic){const config=configuration(objects),logic=Logic.create(config),managed=new Set(config.rules.map(r=>r.id));
+ function apply(bodies){const state=logic.snapshot();for(const o of objects){if(switches.includes(o.kind)){o.logicOn=!!state.values[o.id];o.logicRemaining=state.timers[o.id]||0;}else if(o.kind==='door'&&managed.has(o.id)){o.open=logic.output(o.id)|| (!!o.open&&bodies.some(b=>P.overlap(b,o)));}else if(o.kind==='spike'){o.logicOn=managed.has(o.id)?(o.logicInvert===true?logic.output(o.id):!logic.output(o.id)):true;}}}
  function update(dt,pressBodies,safetyBodies=pressBodies){P.signal(objects.filter(o=>o.kind==='plate'),objects.filter(o=>o.kind==='door'&&!managed.has(o.id)),pressBodies);logic.tick(dt);const plates=objects.filter(o=>o.kind==='plate');for(const o of plates.filter(o=>!o.pressed))logic.set(o.id,false);for(const o of plates.filter(o=>o.pressed))logic.set(o.id,true);apply(safetyBodies);}
  function activate(id,bodies){logic.activate(id);apply(bodies);}
  function restore(s,bodies){logic.restore(s);apply(bodies);}

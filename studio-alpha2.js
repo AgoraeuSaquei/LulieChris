@@ -121,7 +121,7 @@ function setProp(path,value){const target=path.startsWith('level.')?level():getO
  const seg=path.split('.');if(seg[0]==='level')seg.shift();let at=target;for(let i=0;i<seg.length-1;i++)at=at[seg[i]];const k=seg.at(-1);
  if(path==='x')value=clamp(value,0,level().width-(target.width||1));if(path==='y')value=clamp(value,0,worldH());if(path==='width')value=clamp(value,32,Math.max(32,level().width-target.x));
  const limits={textureScale:[25,200],npcSize:[50,150],npcSpeed:[25,300],logicDuration:[.1,600],logicMinimum:[1,2000]};if(limits[k])value=clamp(Number.isFinite(value)?value:100,...limits[k]);
- at[k]=value;if(LuliPuzzles.kinds.includes(target.kind))Object.assign(target,LuliPuzzles.normalize(target,level().width,worldH()));save();renderStageTabs();renderObjects();}
+ at[k]=value;if(k==='logicMode'&&value==='count'&&!Number.isInteger(target.logicMinimum))target.logicMinimum=1;if(LuliPuzzles.kinds.includes(target.kind))Object.assign(target,LuliPuzzles.normalize(target,level().width,worldH()));save();renderStageTabs();renderObjects();}
 function resizeLevel(width,height){stopTest();mutating();const delta=height-worldH();level().width=width;level().height=height;for(const o of level().entities){o.y=clamp(o.y+delta,0,height);o.x=clamp(o.x,0,width-(o.width?32:1));if(o.width)o.width=clamp(o.width,32,width-o.x);if(LuliPuzzles.kinds.includes(o.kind))Object.assign(o,LuliPuzzles.normalize(o,width,height));}syncFloor();camY+=delta;clampCam();save();renderUI();notify('Dimensões atualizadas. Ctrl+Z para desfazer.');}
 function sanitize(data){
  // Alpha 2: validate supported structure, never rebuild or silently discard authored fields.

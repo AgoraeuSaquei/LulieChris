@@ -98,7 +98,7 @@ function makeObjects(){parked=false;duoPress=null;puzzle=(level.editorEntities||
  }
  if(level.editorEntities){for(const f of level.editorEntities.filter(o=>o.kind==='fruit'))fruits.push({x:f.x,y:f.y,found:false,type:0,phase:0,value:f.value||1});editorEvents=level.editorEntities.filter(o=>o.kind==='event').map(o=>({...o,used:false}));}
  enemies=level.enemies.map(([type,x],i)=>{const boss=type==='pumpkin';const data=level.editorEntities?.find(o=>o.kind==='enemy'&&o.type===type&&Math.abs(o.x-x)<1);return {type,x,home:x,homeY:data?.y,y:type==='bat'?FLOOR-126:type==='pepper'?FLOOR-58:type==='vine'?FLOOR-58:boss?FLOOR-80:FLOOR-49,w:boss?85:type==='bat'?61:type==='vine'?67:50,h:boss?80:type==='bat'?54:type==='vine'?59:type==='pepper'?55:48,phase:i*.8,dir:i%2?1:-1,range:boss?55:70+hash(i+10)*35,hp:Number.isInteger(data?.hp)&&data.hp>0?data.hp:(boss?3:1),ai:data?.ai||null,spriteId:data?.spriteId||'',alive:true,stun:0,attack:0}});
- mechanism=null;nearMechanism=null;if(window.LuliMechanisms&&window.LuliLogic&&puzzle.some(o=>['lever','button','rune','spike'].includes(o.kind)||o.logicMode||o.logicLatch)){try{mechanism=window.LuliMechanisms.create(puzzle,LuliPuzzles,window.LuliLogic);}catch(err){console.warn('Lógica inválida',err);}}const world=enemyWorld();for(const e of enemies)LuliEnemies.initialize(e,world);
+ mechanism=null;nearMechanism=null;if(window.LuliMechanisms&&window.LuliLogic&&puzzle.some(o=>['lever','button','rune','spike'].includes(o.kind)||o.logicMode||o.logicLatch||(o.kind==='door'&&o.dialogue?.length))){try{mechanism=window.LuliMechanisms.create(puzzle,LuliPuzzles,window.LuliLogic);}catch(err){console.warn('Lógica inválida',err);}}const world=enemyWorld();for(const e of enemies)LuliEnemies.initialize(e,world);
  npcList=level.npcs.map(([type,x])=>({type,x,used:false,phase:hash(x)*10,studio:level.editorEntities?.find(o=>o.kind==='npc'&&o.type===type&&Math.abs(o.x-x)<1)}));
 }
 function otherHero(){return active==='luli'?'chris':'luli'}
@@ -237,7 +237,7 @@ function restoreSnapshot(snapshot,options={}){
  if(!snapshot||snapshot.levelIndex!==levelIndex)return false;
  const s=copyState(snapshot);puzzle=s.puzzle;fruits=s.fruits;enemies=s.enemies;npcList=s.npcList;editorEvents=s.editorEvents;
  storySeen=new Set(s.storySeen);activatedCheckpoints=new Set(s.activated);gateRequiresBoss=s.gateRequiresBoss;
- score=s.score;levelFruit=s.levelFruit;playerTime=s.playerTime;player=s.player;companion=s.companion;active=s.active;nearMechanism=null;if(mechanism){mechanism=window.LuliMechanisms.create(puzzle,LuliPuzzles,window.LuliLogic);if(s.logic)mechanism.restore(s.logic,[player,companion,...puzzle.filter(o=>o.kind==='crate')].filter(Boolean));}
+ score=s.score;levelFruit=s.levelFruit;playerTime=s.playerTime;player=s.player;companion=s.companion;active=s.active;nearMechanism=null;if(mechanism){const openIds=new Set(puzzle.filter(o=>o.kind==='door'&&o.open).map(o=>o.id));mechanism=window.LuliMechanisms.create(puzzle,LuliPuzzles,window.LuliLogic);for(const o of puzzle)if(openIds.has(o.id))o.open=true;if(s.logic)mechanism.restore(s.logic,[player,companion,...puzzle.filter(o=>o.kind==='crate')].filter(Boolean));}
  luliPresent=true;parked=false;rescue=null;history=[];particles=[];
  for(const b of [player,companion])if(b){b.vx=0;b.vy=0;b.onGround=supported(b);b.airJump=false;b.landTimer=0;b.talkTimer=0;}
  heart=options.heart??3;if(options.solo){active='chris';luliPresent=false;companion=null;}
