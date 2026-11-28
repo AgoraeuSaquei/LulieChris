@@ -60,7 +60,7 @@ const STATE_KEY='luli_chris_de_volta_para_casa_v1';
 let progress={unlocked:0,completed:false,best:0,muted:false};
 try{const p=JSON.parse(localStorage.getItem(STATE_KEY)||'null');if(p&&typeof p==='object')progress={...progress,...p}}catch{}
 const save=()=>{try{localStorage.setItem(STATE_KEY,JSON.stringify(progress))}catch{}};
-progress.unlocked=clamp(Math.floor(Number(progress.unlocked)||0),0,LEVELS.length-1);
+progress.unlocked=clamp(Math.floor(Number(progress.unlocked)||0),0,LEVELS.length-1);if(progress.completed)progress.completed=false;
 let mode='menu',levelIndex=0,level=null, player=null,companion=null,active='luli',luliPresent=true,heart=3,score=0,levelFruit=0;
 let puzzle=[], parked=false, duoPress=null;
 let checkpointState=null,startState=null,activatedCheckpoints=new Set(),gateRequiresBoss=false,levelStartScore=0;
@@ -192,15 +192,15 @@ function renderDialogue(){const d=dialogue[dialogIndex];if(!d)return;if(player)p
 }
 function nextDialogue(){if(mode!=='dialog')return;dialogIndex++;if(dialogIndex<dialogue.length){renderDialogue();return}dialog.classList.add('hidden');if(player)player.talkTimer=0;if(companion)companion.talkTimer=0;const cb=dialogAction;dialogAction=null;mode=dialogReturn;if(cb)cb();if(mode==='playing')storyCooldown=1.2;if(mode==='won')showEndingPanel()}
 function showMenu(){releaseInputs();mode='menu';dialog.classList.add('hidden');hud.classList.add('hidden');overlay.classList.remove('hidden');overlay.innerHTML=ORIGINAL_MENU;
- $('rescueBanner').classList.add('hidden');$('bossHud').classList.add('hidden');interEl.classList.add('hidden');toastEl.classList.remove('shown');const cont=$('continueBtn');if(progress.unlocked>0){cont.classList.remove('hidden');cont.textContent=`Continuar • fase ${progress.unlocked+1}`;}const status=$('campaignStatus');if(status)status.textContent=progress.completed?'Aventura concluída • 8/8':`${Math.min(progress.unlocked,7)} de 8 fases concluídas`;}
+ $('rescueBanner').classList.add('hidden');$('bossHud').classList.add('hidden');interEl.classList.add('hidden');toastEl.classList.remove('shown');const cont=$('continueBtn');if(progress.unlocked>0){cont.classList.remove('hidden');cont.textContent=`Continuar • fase ${progress.unlocked+1}`;}const status=$('campaignStatus');if(status)status.hidden=true;}
 function panel(kicker,title,description,buttons){overlay.classList.remove('hidden');overlay.innerHTML=`<div class="overlay-bg-stars"></div><section class="menu-panel"><div class="menu-eyebrow">${kicker}</div><h1>${title}</h1><p class="menu-description" style="max-width:510px;font-size:15px;margin:16px auto 20px">${description}</p><div class="menu-buttons">${buttons.map((b,i)=>`<button class="${i?'secondary-btn':'primary-btn'}" data-action="${b.action}">${b.label}</button>`).join('')}</div></section>`}
 function pause(){if(mode!=='playing')return;releaseInputs();mode='paused';panel('✦ A JORNADA PODE ESPERAR','Pausa','Luli e Chris estão esperando para continuar a aventura.',[{action:'resume',label:'▶ CONTINUAR'},{action:'restart',label:'RECOMEÇAR A FASE'},{action:'menu',label:'MENU PRINCIPAL'}])}
 function resume(){if(mode!=='paused')return;overlay.classList.add('hidden');mode='playing'}
 function gameOver(){mode='gameover';releaseInputs();beep(250,.35,'triangle',.09,-160);panel('✦ O CAMINHO AINDA EXISTE','Tente de novo!',checkpointState?'Os três corações acabaram. Retorne ao último checkpoint ou recomece a fase.':'Os três corações acabaram. Recomece esta fase.',[...(checkpointState?[{action:'checkpoint',label:'↻ VOLTAR AO CHECKPOINT'}]:[]),{action:'restart',label:checkpointState?'RECOMEÇAR A FASE':'↻ TENTAR NOVAMENTE'},{action:'menu',label:'VOLTAR AO MENU'}])}
 function completeLevel(){if(mode!=='playing'||finishOnce||portalBlockReason())return;finishOnce=true;releaseInputs();mode='levelend';chime();progress.unlocked=Math.max(progress.unlocked,Math.min(LEVELS.length-1,levelIndex+1));progress.best=Math.max(progress.best,score);save();const isLast=levelIndex===LEVELS.length-1;
- if(isLast){overlay.classList.add('hidden');showDialogue(speech(...DIALOG.ending),'won');return;}
+ if(isLast){progress.completed=false;save();panel('✦ A AVENTURA CONTINUA','Até aqui por enquanto!','Luli e Chris ainda têm muito a descobrir.',[{action:'menu',label:'VOLTAR AO MENU'}]);return;}
  panel('✦ MAIS PERTO DE CASA','Fase concluída!',`Luli e Chris atravessaram <b>${String(level.name).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</b>.<br>Você coletou <b>${levelFruit} frutas</b>. Mais um passo no caminho de casa.`,[{action:'next',label:'▶ PRÓXIMA FASE'},{action:'menu',label:'VOLTAR AO MENU'}]);}
-function showEndingPanel(){progress.completed=true;progress.unlocked=LEVELS.length-1;save();panel('✧ VOCÊ CHEGOU AO FIM ✧','De volta ao lar! ♡','O caminho foi difícil, mas eles chegaram juntos.<br><br><b>Parabéns! Você concluiu as 8 fases.</b><br>Para Luli, com carinho. ♡',[{action:'all',label:'↻ JOGAR NOVAMENTE'},{action:'menu',label:'VOLTAR AO MENU'}]);}
+function showEndingPanel(){progress.completed=true;progress.unlocked=LEVELS.length-1;save();panel('✧ VOCÊ CHEGOU AO FIM ✧','De volta ao lar! ♡','O caminho foi difícil, mas eles chegaram juntos.<br><br><b>Obrigado por jogar!</b><br>Para Luli, com carinho. ♡',[{action:'all',label:'↻ JOGAR NOVAMENTE'},{action:'menu',label:'VOLTAR AO MENU'}]);}
 function spawnBurst(x,y,color='#ffb2db',n=15){for(let i=0;i<n;i++){const a=Math.PI*2*i/n+(hash(clock+i)-.5)*.45;const speed=70+hash(i*43+clock)*130;particles.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-60,t:.6+hash(i*23)*.5,max:1,color,r:3+hash(i+10)*3})}}
 /* In-memory attempt snapshots; persistent save format is unchanged. */
 const copyState=value=>JSON.parse(JSON.stringify(value));
@@ -474,12 +474,13 @@ function artStone(x,y,w,h,a,grass=false){if(!visibleArt(x,y,w,h))return;
  for(let yy=minY;yy<maxY;yy+=th){const row=Math.round((yy-y)/th),off=(row%2)*20;let start=Math.max(-1,Math.floor((cameraX-x-off)/tw)-1),end=Math.min(Math.ceil(w/tw),Math.ceil((cameraX+view.w-x-off)/tw)+1);for(let n=start;n<=end;n++){const xx=x+off+n*tw,rand=hash(xx*13+yy*19);pixelRect(xx+1,yy+1,tw-2,th-2,a.stone[1]);pixelRect(xx+2,yy+2,tw-4,3,a.stone[2]);pixelRect(xx+2,yy+5,3,th-8,a.stone[2]);pixelRect(xx+tw-5,yy+7,3,th-10,a.stone[0]);if(rand>.42){pixelRect(xx+10,yy+10,8,3,a.stone[0]);pixelRect(xx+17,yy+13,4,5,a.stone[0]);}if(rand>.75)pixelRect(xx+27,yy+7,5,3,a.stone[2]);}}
  if(grass){pixelRect(x,y,w,Math.min(9,h),a.grass[0]);pixelRect(x,y,w,Math.min(4,h),a.grass[2]);let sx=Math.max(x,Math.floor((cameraX-x)/8)*8+x-8);for(let xx=sx;xx<Math.min(x+w,cameraX+view.w+12);xx+=8){let n=hash(xx*7+y*3);pixelRect(xx,y+4,8,4+Math.floor(n*8),a.grass[1]);if(n>.65)pixelRect(xx+2,y+12,4,4,a.grass[0]);}}
  else pixelRect(x,y,w,Math.min(3,h),a.stone[2]);ctx.restore();}
-function drawTerrain(){const a=mapArt();for(const [x,w] of level.ground){const h=Math.max(120,level.height-FLOOR+120);if(!window.LuliFantasyTiles?.draw(ctx,levelIndex,'ground',x,FLOOR,w,h,view,cameraX,cameraY))artStone(x,FLOOR,w,h,a,true);}for(const [x,y,w] of level.platforms)if(!window.LuliFantasyTiles?.draw(ctx,levelIndex,'platform',x,y,w,18,view,cameraX,cameraY))artStone(x,y,w,18,a,true);}
+function drawTerrain(){const a=mapArt();for(const [x,w] of level.ground){const h=Math.max(120,level.height-FLOOR+120);if(!window.LuliAppearance?.draw(ctx,window.LULI_CAMPAIGN,window.LULI_CAMPAIGN.levels[levelIndex],level.editorEntities.find(e=>e.kind==='ground'&&+e.x===x&&+e.width===w)||{kind:'ground'},x,FLOOR,w,h,view,cameraX,cameraY)&&!window.LuliFantasyTiles?.draw(ctx,levelIndex,'ground',x,FLOOR,w,h,view,cameraX,cameraY))artStone(x,FLOOR,w,h,a,true);}for(const [x,y,w] of level.platforms)if(!window.LuliAppearance?.draw(ctx,window.LULI_CAMPAIGN,window.LULI_CAMPAIGN.levels[levelIndex],level.editorEntities.find(e=>e.kind==='platform'&&+e.x===x&&+e.y===y&&+e.width===w)||{kind:'platform'},x,y,w,18,view,cameraX,cameraY)&&!window.LuliFantasyTiles?.draw(ctx,levelIndex,'platform',x,y,w,18,view,cameraX,cameraY))artStone(x,y,w,18,a,true);}
 function drawFlower(x,y,pink=true){const c=pink?'#f5a2c0':'#fbd98a';pixelRect(x-1,y-5,3,11,c);pixelRect(x-5,y-1,11,3,c);pixelRect(x-2,y-2,5,5,'#fff1b9');}
 function drawDecor(){
  const a=mapArt();for(const [x,y,w] of [...level.ground.map(([x,w])=>[x,FLOOR,w]),...level.platforms]){if(!visibleArt(x,y-25,w,30))continue;let start=Math.max(0,Math.floor((cameraX-x)/32)-1),end=Math.min(Math.floor(w/32),Math.ceil((cameraX+view.w-x)/32)+1);for(let i=start;i<=end;i++){const xx=x+i*32+10;if(xx>x+w-10)continue;const r=hash(xx*29+y*3);if(r<.28)continue;pixelRect(xx,y-7,3,7,a.grass[1]);pixelRect(xx-4,y-4,5,3,a.grass[0]);pixelRect(xx+3,y-6,5,3,a.grass[1]);if(r>.73){pixelRect(xx,y-13,2,10,a.grass[1]);drawFlower(xx,y-14,r>.87);}}}
 }
 function drawMapPuzzle(o){const a=mapArt(),{x,y,w,h}=o;if(!visibleArt(x,y,w,h,45))return;
+ if(['solid','crate','door'].includes(o.kind)&&window.LuliAppearance?.draw(ctx,window.LULI_CAMPAIGN,window.LULI_CAMPAIGN.levels[levelIndex],{...level.editorEntities.find(e=>e.id===o.id),kind:o.kind,open:o.open},x,y,w,h,view,cameraX,cameraY)){if(o.kind==='door'){ctx.save();ctx.fillStyle='#fff3ce';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(o.channel,x+w/2,y-5);ctx.restore();}return;}
  if(o.kind==='solid'){if(!window.LuliFantasyTiles?.draw(ctx,levelIndex,'solid',x,y,w,h,view,cameraX,cameraY))artStone(x,y,w,h,a,false);return;}
  if(window.LuliFantasyObjects?.draw(ctx,o)){if(o.kind!=='crate'){ctx.save();ctx.fillStyle='#fff3ce';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(o.channel,x+w/2,y-5);ctx.restore();}return;}
  if(o.kind==='crate'){ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();pixelRect(x,y,w,h,'#644a49');pixelRect(x+3,y+3,w-6,h-6,'#b58457');for(let k=8;k<w-4;k+=13){pixelRect(x+k,y+5,2,h-10,'#805635');pixelRect(x+k+2,y+5,2,h-10,'#d6a46e');}ctx.strokeStyle='#7f553d';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x+5,y+5);ctx.lineTo(x+w-5,y+h-5);ctx.moveTo(x+w-5,y+5);ctx.lineTo(x+5,y+h-5);ctx.stroke();for(const xx of [x+2,x+w-10])for(const yy of [y+2,y+h-10]){pixelRect(xx,yy,8,8,'#5e6174');pixelRect(xx+2,yy+2,3,3,'#f0cf93');}ctx.restore();return;}
@@ -527,7 +528,7 @@ function drawPlayable(char,body,translucent=1){
  const match=/^(idle|run|jump|landing|talk)([0-9]+)$/.exec(key);
  const state=match?.[1]||'idle',frame=Number(match?.[2]||0);
  const row=LuliSheets.HERO[state].row;
- ctx.save();ctx.globalAlpha=translucent;
+ ctx.save();ctx.globalAlpha=translucent;ctx.imageSmoothingEnabled=false;
  ellipse(footX,footY,19,3.5,'#382a4260');
  // Âncora do pé (32,61) permanece idêntica em todos os 30 slots.
  const ok=LuliSheets.paint(ctx,im,row,frame,footX-32*scale,footY-61*scale,dw,dh,face<0);
@@ -535,7 +536,7 @@ function drawPlayable(char,body,translucent=1){
  ctx.restore();
 }
 function drawNPCNew(n){const bY=n.studio?.y??FLOOR;let size={guardian:[105,116],apple:[90,89],melon:[95,92],strawberry:[102,102],guard:[94,110],healer:[102,113]}[n.type];
- if(!drawSheetImage(spriteForEntity('npc',n.type,n.studio),n.x,bY+Math.sin(clock*2+n.phase)*1.6,size[0],size[1],-1,0,Math.floor(clock*3+n.phase)%4))drawSprite('npc_'+n.type,n.x,bY,size[0],size[1],-1);
+ const appearance=window.LuliAppearance?.npc({...n.studio,type:n.type},n.x,player?.x,clock,n.phase)||{w:size[0],h:size[1],face:-1,frame:Math.floor(clock*3+n.phase)%4,bob:Math.sin(clock*2+n.phase)*1.6};size=[appearance.w,appearance.h];if(!drawSheetImage(spriteForEntity('npc',n.type,n.studio),n.x,bY+appearance.bob,size[0],size[1],appearance.face,0,appearance.frame))drawSprite('npc_'+n.type,n.x,bY,size[0],size[1],appearance.face);
  if(Math.abs(player.x-n.x)<150){ctx.save();ctx.fillStyle='#fff4dabd';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(n.studio?.customName||ACTORS[n.type],n.x,bY-size[1]-15);ctx.restore()}
  if(n.type==='healer'&&!n.used){ctx.save();ctx.shadowBlur=14;ctx.shadowColor='#ffb5da';drawFlower(n.x+37,bY-116+Math.sin(clock*4)*3,true);ctx.restore()}
 }
@@ -555,7 +556,7 @@ function drawRescue(){if(!rescue)return;const x=rescue.x,y=rescue.y+Math.sin(clo
  ctx.save();ctx.fillStyle='#ffe3f5';ctx.textAlign='center';ctx.font='900 12px system-ui';ctx.fillText('RESGATAR LULI',x,y-48);ctx.restore();
  if(x<cameraX+30||x>cameraX+view.w-40||y<cameraY+25||y>cameraY+view.h-25){const sx=clamp(x-cameraX,45,view.w-45),sy=clamp(y-cameraY,90,view.h-45);const arrow=y<cameraY+25?'↑':y>cameraY+view.h-25?'↓':x<cameraX+30?'◀':'▶';ctx.save();ctx.fillStyle='#ffcdf0';ctx.font='bold 15px system-ui';ctx.textAlign='center';ctx.fillText(arrow+' LULI',cameraX+sx,cameraY+sy);ctx.restore()}
 }
-function drawPortal(){if(level.gate===null)return;const x=level.gate,y=level.gateY??FLOOR;if(!visibleArt(x-90,y-180,180,184,50))return;const bossActive=bossBlocksPortal(),text=levelIndex===LEVELS.length-1?'CASA':'PRÓXIMA FASE',a=mapArt();
+function drawPortal(){if(level.gate===null)return;const x=level.gate,y=level.gateY??FLOOR;if(!visibleArt(x-90,y-180,180,184,50))return;const bossActive=bossBlocksPortal(),text='PRÓXIMA FASE',a=mapArt();
  ctx.save();ctx.translate(x,y);const locked=bossActive||!luliPresent||parked,accent=bossActive?'#aa829e':'#f6bfff';const glow=ctx.createRadialGradient(0,-65,3,0,-65,95);glow.addColorStop(0,locked?'#9e7ea450':'#f6bbff77');glow.addColorStop(1,'#ffffff00');ctx.fillStyle=glow;ctx.fillRect(-95,-160,190,175);
  // Portal core, stepped arch, carved masonry and luminous keystone.
  const core=locked?'#524660':'#9368bf';pixelRect(-33,-92,66,92,core);pixelDisc(0,-92,33,core,4);
@@ -588,15 +589,15 @@ function drawForeground(){
 
 function draw(){ctx.setTransform(canvas.width/view.w,0,0,canvas.height/view.h,0,0);ctx.clearRect(0,0,view.w,view.h);
  if(!level){ctx.fillStyle='#33204d';ctx.fillRect(0,0,view.w,view.h);return}
- drawSky();window.LuliFantasyArt?.background(ctx,levelIndex,level,view,cameraX,cameraY);ctx.save();ctx.translate(-cameraX,-cameraY);if(!window.LuliFantasyArt?.decor(ctx,levelIndex,level,view,cameraX,cameraY))drawTrees();drawTerrain();drawDecor();for(const o of puzzle)drawMapPuzzle(o);
+ drawSky();if(!window.LuliScene?.background(ctx,window.LULI_CAMPAIGN,window.LULI_CAMPAIGN.levels[levelIndex],view,cameraX,cameraY))window.LuliFantasyArt?.background(ctx,levelIndex,level,view,cameraX,cameraY);ctx.save();ctx.translate(-cameraX,-cameraY);if(!window.LuliScene?.decor(ctx,window.LULI_CAMPAIGN,window.LULI_CAMPAIGN.levels[levelIndex],view,cameraX,cameraY,"back")&&!window.LuliFantasyArt?.decor(ctx,levelIndex,level,view,cameraX,cameraY))drawTrees();drawTerrain();drawDecor();for(const o of puzzle)drawMapPuzzle(o);
  for(const f of fruits)if(!f.found&&f.x>cameraX-35&&f.x<cameraX+view.w+35)drawFruit(f.x,f.y,f.type,12,f.phase);
  drawCheckpoint();drawPortal();
- for(const npc of npcList)if(npc.x>cameraX-110&&npc.x<cameraX+view.w+110)drawNPCNew(npc);
+ for(const npc of npcList)if(npc.x>cameraX-180&&npc.x<cameraX+view.w+180)drawNPCNew(npc);
  for(const e of enemies)if(e.alive&&e.x>cameraX-150&&e.x<cameraX+view.w+150)drawEnemyNew(e);
  if(rescue)drawRescue();
  if(companion&&luliPresent){drawPlayable(otherHero(),companion,.98);if(parked&&companion){ctx.fillStyle='#fff4c7';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('AGUARDANDO',companion.x+19,companion.y-18)}}
  if(player&&(!invulnerable||Math.floor(clock*13)%2))drawPlayable(active,player);
- drawParticles();
+ window.LuliScene?.decor(ctx,window.LULI_CAMPAIGN,window.LULI_CAMPAIGN.levels[levelIndex],view,cameraX,cameraY,"front");drawParticles();
  if(false&&player){
   ctx.strokeStyle='#ff6aa9';ctx.lineWidth=2;ctx.strokeRect(player.x,player.y,player.w,player.h);
   ctx.strokeStyle='#9cff9b';ctx.beginPath();ctx.moveTo(player.x+player.w/2-12,player.y+player.h);ctx.lineTo(player.x+player.w/2+12,player.y+player.h);ctx.stroke();
