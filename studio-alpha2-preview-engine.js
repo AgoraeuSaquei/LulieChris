@@ -62,7 +62,7 @@ try{const p=null;if(p&&typeof p==='object')progress={...progress,...p}}catch{}
 const save=()=>{}; // preview: save oficial isolado
 progress.unlocked=clamp(Math.floor(Number(progress.unlocked)||0),0,LEVELS.length-1);if(progress.completed)progress.completed=false;
 let mode='menu',levelIndex=0,level=null, player=null,companion=null,active='luli',luliPresent=true,heart=3,score=0,levelFruit=0;
-let puzzle=[], parked=false, duoPress=null;
+let puzzle=[], parked=false, duoPress=null, mechanism=null, nearMechanism=null;
 let checkpointState=null,startState=null,activatedCheckpoints=new Set(),gateRequiresBoss=false,levelStartScore=0;
 let storySeen=new Set(),storyCooldown=0;const STORY=window.LULI_STORY||[];
 const asSpeech=ls=>speech(...ls.map(l=>[l.speaker,l.mood,l.text]));
@@ -74,7 +74,7 @@ const keySources={left:new Set(),right:new Set(),jump:new Set()},pointerOwners=n
 const controlIds={left:'leftBtn',right:'rightBtn',jump:'jumpBtn',interact:'interactBtn',duo:'duoBtn'};
 function setInputSource(key,source,down){const sources=keySources[key];if(!sources)return;const before=sources.size>0;if(down)sources.add(source);else sources.delete(source);keys[key]=sources.size>0;if(key==='jump'&&down&&!before)jump();}
 function releaseInputs(){for(const set of Object.values(keySources))set.clear();keys.left=keys.right=keys.jump=false;pointerOwners.clear();duoOwner=null;duoEnd(true);for(const id of Object.values(controlIds))$(id).classList.remove('down');}
-function syncControls(){const controls=$('touchControls');controls.dataset.mode=mode;const b=$('duoBtn');b.dataset.parked=String(parked);b.dataset.unavailable=String(!luliPresent);$('duoButtonLabel').textContent=parked?'REUNIR':'DUPLA';$('duoHoldFill').style.width=duoPress===null||parked?'0%':Math.round(clamp((performance.now()-duoPress)/600,0,1)*100)+'%';$('interactBtn').dataset.near=String(!!nearNPC);$('interactLabel').textContent=nearNPC?.type==='healer'&&!nearNPC.used?'CURAR':'FALAR';}
+function syncControls(){const controls=$('touchControls');controls.dataset.mode=mode;const b=$('duoBtn');b.dataset.parked=String(parked);b.dataset.unavailable=String(!luliPresent);$('duoButtonLabel').textContent=parked?'REUNIR':'DUPLA';$('duoHoldFill').style.width=duoPress===null||parked?'0%':Math.round(clamp((performance.now()-duoPress)/600,0,1)*100)+'%';$('interactBtn').dataset.near=String(!!(nearNPC||nearMechanism));$('interactLabel').textContent=nearMechanism?'ACIONAR':nearNPC?.type==='healer'&&!nearNPC.used?'CURAR':'FALAR';}
 const npcText={
  guardian:[['guardian','dica','A luz da minha lanterna aponta o caminho para a ponte! Sigam em frente e pulem sobre as criaturas para espantá-las.'],['chris','surpreso','Você sabe como podemos voltar para casa?'],['guardian','feliz','Sigam juntos, e logo encontrarão o caminho de casa.']],
  apple:[['apple','dica','Frutas brilhantes recuperam sua energia. Junte 12 para ganhar um coração, se precisar.'],['apple','dica','E os monstrinhos só podem ser derrotados pulando bem em cima deles. Nada de encostar de lado!']],
@@ -98,7 +98,7 @@ function makeObjects(){parked=false;duoPress=null;puzzle=(level.editorEntities||
  }
  if(level.editorEntities){for(const f of level.editorEntities.filter(o=>o.kind==='fruit'))fruits.push({x:f.x,y:f.y,found:false,type:0,phase:0,value:f.value||1});editorEvents=level.editorEntities.filter(o=>o.kind==='event').map(o=>({...o,used:false}));}
  enemies=level.enemies.map(([type,x],i)=>{const boss=type==='pumpkin';const data=level.editorEntities?.find(o=>o.kind==='enemy'&&o.type===type&&Math.abs(o.x-x)<1);return {type,x,home:x,homeY:data?.y,y:type==='bat'?FLOOR-126:type==='pepper'?FLOOR-58:type==='vine'?FLOOR-58:boss?FLOOR-80:FLOOR-49,w:boss?85:type==='bat'?61:type==='vine'?67:50,h:boss?80:type==='bat'?54:type==='vine'?59:type==='pepper'?55:48,phase:i*.8,dir:i%2?1:-1,range:boss?55:70+hash(i+10)*35,hp:Number.isInteger(data?.hp)&&data.hp>0?data.hp:(boss?3:1),ai:data?.ai||null,spriteId:data?.spriteId||'',alive:true,stun:0,attack:0}});
- const world=enemyWorld();for(const e of enemies)LuliEnemies.initialize(e,world);
+ mechanism=null;nearMechanism=null;if(window.LuliMechanisms&&window.LuliLogic&&puzzle.some(o=>['lever','button','rune','spike'].includes(o.kind)||o.logicMode||o.logicLatch)){try{mechanism=window.LuliMechanisms.create(puzzle,LuliPuzzles,window.LuliLogic);}catch(err){console.warn('Lógica inválida',err);}}const world=enemyWorld();for(const e of enemies)LuliEnemies.initialize(e,world);
  npcList=level.npcs.map(([type,x])=>({type,x,used:false,phase:hash(x)*10,studio:level.editorEntities?.find(o=>o.kind==='npc'&&o.type===type&&Math.abs(o.x-x)<1)}));
 }
 function otherHero(){return active==='luli'?'chris':'luli'}
@@ -225,7 +225,7 @@ function safeStartPair(){
  candidates.sort((a,b)=>a.cost-b.cost);
  return candidates[0]?.pair||pairAt(player,false)||{player:{...player},companion:{...companion}};
 }
-function captureState(id,pair){return copyState({id,levelIndex,player:pair.player,companion:pair.companion,active,score,levelFruit,puzzle,fruits,enemies,npcList,editorEvents,storySeen:[...storySeen],activated:[...activatedCheckpoints],gateRequiresBoss,playerTime});}
+function captureState(id,pair){return copyState({id,logic:mechanism?.snapshot()??null,levelIndex,player:pair.player,companion:pair.companion,active,score,levelFruit,puzzle,fruits,enemies,npcList,editorEvents,storySeen:[...storySeen],activated:[...activatedCheckpoints],gateRequiresBoss,playerTime});}
 function activateCheckpoint(cp){
  if(mode!=='playing'||!luliPresent||parked||!player.onGround||!companion||activatedCheckpoints.has(cp.id))return false;
  if(enemies.some(e=>e.alive&&Math.abs(e.x-player.x)<100&&Math.abs(e.y-player.y)<85))return false;
@@ -237,7 +237,7 @@ function restoreSnapshot(snapshot,options={}){
  if(!snapshot||snapshot.levelIndex!==levelIndex)return false;
  const s=copyState(snapshot);puzzle=s.puzzle;fruits=s.fruits;enemies=s.enemies;npcList=s.npcList;editorEvents=s.editorEvents;
  storySeen=new Set(s.storySeen);activatedCheckpoints=new Set(s.activated);gateRequiresBoss=s.gateRequiresBoss;
- score=s.score;levelFruit=s.levelFruit;playerTime=s.playerTime;player=s.player;companion=s.companion;active=s.active;
+ score=s.score;levelFruit=s.levelFruit;playerTime=s.playerTime;player=s.player;companion=s.companion;active=s.active;nearMechanism=null;if(mechanism){mechanism=window.LuliMechanisms.create(puzzle,LuliPuzzles,window.LuliLogic);if(s.logic)mechanism.restore(s.logic,[player,companion,...puzzle.filter(o=>o.kind==='crate')].filter(Boolean));}
  luliPresent=true;parked=false;rescue=null;history=[];particles=[];
  for(const b of [player,companion])if(b){b.vx=0;b.vy=0;b.onGround=supported(b);b.airJump=false;b.landTimer=0;b.talkTimer=0;}
  heart=options.heart??3;if(options.solo){active='chris';luliPresent=false;companion=null;}
@@ -319,7 +319,7 @@ function triggerStudioEvent(trigger,x=player?.x,only=null){
  }
 }
 function interact(){if(player&&mode==='playing')player.talkTimer=.8;if(mode==='dialog'){nextDialogue();return}if(mode!=='playing')return;
- if(!nearNPC){toast('Aproxime-se de um NPC para conversar.');return}
+ if(nearMechanism&&mechanism){mechanism.activate(nearMechanism.id,[player,companion,...puzzle.filter(o=>o.kind==='crate')].filter(Boolean));chime();return;}if(!nearNPC){toast('Aproxime-se de um NPC ou mecanismo.');return}
  const npc=nearNPC;let lines=npc.studio?.dialogue?.length?npc.studio.dialogue.map(l=>[l.speaker||npc.type,l.mood||'feliz',l.text||'']):npcText[npc.type],heal=false;triggerStudioEvent('talk',npc.x);
  if((npc.studio?npc.studio.heal:npc.type==='healer')&&!npc.used){npc.used=true;heal=true;heart=Math.min(3,heart+(npc.studio?.healAmount||1));if(!luliPresent)restoreLuli(false);lines=npc.studio?.dialogue?.length?npc.studio.dialogue.map(l=>[l.speaker||npc.type,l.mood||'feliz',l.text||'']):[['healer','feliz','Flores prismáticas para vocês! Curei um coração e ajudei Luli a recuperar as forças.'],['luli','feliz','Obrigada, Alejandra! Voltamos para o caminho!'],['healer','dica','Cuidado: esta cura especial só funciona uma vez por fase.']];chime();updateHUD();}
  else if(npc.type==='healer'&&npc.used)lines=[['healer','dica','Minhas flores especiais desta fase já foram usadas. Mas vocês podem recuperar Luli com o cristal prismático!']];
@@ -385,7 +385,7 @@ function update(dt){clock+=dt;if(toastClock>0){toastClock-=dt;if(toastClock<=0)t
  player.vy=clamp(player.vy+GRAVITY*dt,-900,1200);LuliPuzzles.moveY(player,player.vy*dt,solids(),surfaces());if(player.onGround){coyote=.10;player.airJump=false;}
  animateBody(player,dt,!wasAirborne);
  followCompanion(dt);
- LuliPuzzles.signal(puzzle.filter(o=>o.kind==='plate'),puzzle.filter(o=>o.kind==='door'),[player,...(parked&&companion?[companion]:[]),...puzzle.filter(o=>o.kind==='crate')]);
+ const pressureBodies=[player,...(parked&&companion?[companion]:[]),...puzzle.filter(o=>o.kind==='crate')];if(mechanism){mechanism.update(dt,pressureBodies,[...pressureBodies,...(companion&&!parked?[companion]:[])]);if(puzzle.some(o=>o.kind==='spike'&&o.logicOn&&LuliPuzzles.overlap(player,{x:o.x+2,y:o.y+4,w:o.w-4,h:Math.max(1,o.h-8)}))&&invulnerable<=0){hurt('spike');return;}const solved=puzzle.find(o=>o.kind==='door'&&mechanism.managed(o.id)&&o.open&&!o.logicSpoken&&o.dialogue?.length);if(solved){solved.logicSpoken=true;showDialogue(asSpeech(solved.dialogue));return;}}else LuliPuzzles.signal(puzzle.filter(o=>o.kind==='plate'),puzzle.filter(o=>o.kind==='door'),pressureBodies);
  if(player.y>(level.height||540)+95){if(invulnerable>0)fallRecovery();else hurt('fall');return}
  // Enemy AI and collisions: same world geometry as the heroes.
  const world=enemyWorld();
@@ -412,8 +412,8 @@ function update(dt){clock+=dt;if(toastClock>0){toastClock-=dt;if(toastClock<=0)t
  if(editorEvents.length)for(const ev of editorEvents){if(ev.trigger!=='enter')continue;const inside=player.x+player.w>=ev.x&&player.x<=ev.x+(ev.width||160)&&player.y+player.h>=ev.y&&player.y<=ev.y+100;if(inside&&!ev.inside){ev.inside=true;triggerStudioEvent('enter',player.x,ev);if(mode!=='playing')return;}else ev.inside=inside;}
  for(const cp of level.checkpoints||[])if(Math.abs(player.x-cp.x)<60&&Math.abs(player.y+player.h-cp.y)<38)activateCheckpoint(cp);
  if(checkPortal())return;
- nearNPC=npcList.find(n=>Math.abs(player.x-n.x)<93&&Math.abs(player.y+player.h-(n.studio?.y??FLOOR))<100)||null;interEl.classList.toggle('hidden',!nearNPC);
- if(nearNPC){interEl.style.left=clamp((nearNPC.x-cameraX)/view.w*canvas.clientWidth,65,canvas.clientWidth-65)+'px';interEl.innerHTML='E <span>'+(nearNPC.type==='healer'&&!nearNPC.used?'CURAR':'CONVERSAR')+'</span>'}
+ nearNPC=npcList.find(n=>Math.abs(player.x-n.x)<93&&Math.abs(player.y+player.h-(n.studio?.y??FLOOR))<100)||null;nearMechanism=mechanism?puzzle.filter(o=>['lever','button','rune'].includes(o.kind)&&Math.abs(player.x+player.w/2-(o.x+o.w/2))<78&&Math.abs(player.y+player.h/2-(o.y+o.h/2))<90).sort((a,b)=>Math.abs(player.x-a.x)-Math.abs(player.x-b.x))[0]||null:null;interEl.classList.toggle('hidden',!(nearNPC||nearMechanism));
+ if(nearMechanism){interEl.style.left=clamp((nearMechanism.x+nearMechanism.w/2-cameraX)/view.w*canvas.clientWidth,65,canvas.clientWidth-65)+'px';interEl.innerHTML='E <span>ACIONAR</span>';}else if(nearNPC){interEl.style.left=clamp((nearNPC.x-cameraX)/view.w*canvas.clientWidth,65,canvas.clientWidth-65)+'px';interEl.innerHTML='E <span>'+(nearNPC.type==='healer'&&!nearNPC.used?'CURAR':'CONVERSAR')+'</span>'}
  const nextCamera=clamp(player.x-view.w*.35,0,Math.max(0,level.width-view.w));cameraX+=(nextCamera-cameraX)*Math.min(1,dt*5.6);const nextY=clamp(player.y-view.h*.55,0,Math.max(0,(level.height||540)-view.h));cameraY+=(nextY-cameraY)*Math.min(1,dt*5.6);updateHUD();
 }
 
@@ -479,7 +479,7 @@ function drawFlower(x,y,pink=true){const c=pink?'#f5a2c0':'#fbd98a';pixelRect(x-
 function drawDecor(){
  const a=mapArt();for(const [x,y,w] of [...level.ground.map(([x,w])=>[x,FLOOR,w]),...level.platforms]){if(!visibleArt(x,y-25,w,30))continue;let start=Math.max(0,Math.floor((cameraX-x)/32)-1),end=Math.min(Math.floor(w/32),Math.ceil((cameraX+view.w-x)/32)+1);for(let i=start;i<=end;i++){const xx=x+i*32+10;if(xx>x+w-10)continue;const r=hash(xx*29+y*3);if(r<.28)continue;pixelRect(xx,y-7,3,7,a.grass[1]);pixelRect(xx-4,y-4,5,3,a.grass[0]);pixelRect(xx+3,y-6,5,3,a.grass[1]);if(r>.73){pixelRect(xx,y-13,2,10,a.grass[1]);drawFlower(xx,y-14,r>.87);}}}
 }
-function drawMapPuzzle(o){const a=mapArt(),{x,y,w,h}=o;if(!visibleArt(x,y,w,h,45))return;
+function drawMapPuzzle(o){const a=mapArt(),{x,y,w,h}=o;if(!visibleArt(x,y,w,h,45))return;if(['lever','button','rune','spike'].includes(o.kind)){window.LuliMechanisms?.paint(ctx,o);return;}
  if(['solid','crate','door'].includes(o.kind)&&window.LuliAppearance?.draw(ctx,window.LULI_CAMPAIGN,window.LULI_CAMPAIGN.levels[levelIndex],{...level.editorEntities.find(e=>e.id===o.id),kind:o.kind,open:o.open},x,y,w,h,view,cameraX,cameraY)){if(o.kind==='door'){ctx.save();ctx.fillStyle='#fff3ce';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(o.channel,x+w/2,y-5);ctx.restore();}return;}
  if(o.kind==='solid'){if(!window.LuliFantasyTiles?.draw(ctx,levelIndex,'solid',x,y,w,h,view,cameraX,cameraY))artStone(x,y,w,h,a,false);return;}
  if(window.LuliFantasyObjects?.draw(ctx,o)){if(o.kind!=='crate'){ctx.save();ctx.fillStyle='#fff3ce';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText(o.channel,x+w/2,y-5);ctx.restore();}return;}

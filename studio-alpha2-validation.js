@@ -8,8 +8,9 @@ function validate(project){const issues=[]; const add=(severity,stage,message,id
   for(const k of ['spawn','gate'])if(by(k).length!==1)add('error',i,`A fase precisa de exatamente um ${k==='spawn'?'início':'portal'}.`);
   for(const o of es){if(ids.has(o.id))add('error',i,'ID duplicado.',o.id);ids.add(o.id);if(o.x<0||o.x>=l.width||o.y<0||o.y>l.height||(o.width&&o.x+o.width>l.width)||(o.height&&o.y+o.height>l.height))add('error',i,'Objeto fora dos limites.',o.id);}
   const plates=by('plate'),doors=by('door'),blocks=[...by('solid'),...doors],crates=by('crate');
-  for(const d of doors)if(!plates.some(p=>p.channel===d.channel))add('error',i,`Porta do canal ${d.channel} sem placa.`,d.id);
-  for(const p of plates)if(!doors.some(d=>d.channel===p.channel))add('warn',i,`Placa do canal ${p.channel} sem porta.`,p.id);
+  const sources=es.filter(o=>['plate','lever','button','rune'].includes(o.kind)),targets=es.filter(o=>['door','spike'].includes(o.kind));for(const d of doors)if(!sources.some(p=>(p.channel||'A')===(d.channel||'A')))add('error',i,`Porta do canal ${d.channel} sem mecanismo.`,d.id);
+  for(const p of sources)if(!targets.some(d=>(d.channel||'A')===(p.channel||'A')))add('warn',i,`Placa do canal ${p.channel} sem porta.`,p.id);
+  for(const d of targets){const n=sources.filter(p=>(p.channel||'A')===(d.channel||'A')).length;if(d.logicMode==='count'&&(!Number.isInteger(d.logicMinimum)||d.logicMinimum<1||d.logicMinimum>n))add('error',i,'Quantidade mínima inválida para os mecanismos conectados.',d.id);}for(const s of sources)if(s.kind==='button'&&s.logicDuration!==undefined&&(!Number.isFinite(s.logicDuration)||s.logicDuration<.1||s.logicDuration>600))add('error',i,'Duração inválida do botão.',s.id);
   for(const c of crates)for(const b of [...blocks,...crates])if(c!==b&&rect(c)&&rect(b)&&overlap(c,b)&& (b.kind!=='crate'||c.id<b.id))add('warn',i,`Caixa sobreposta a ${b.kind==='door'?'porta':b.kind==='crate'?'outra caixa':'bloco sólido'}.`,c.id);
   if(by('gate').some(g=>g.requiresBoss)&&!by('enemy').some(e=>e.type==='pumpkin'))add('error',i,'Portal exige chefe, mas não há Abóbora Casca-Dura.',by('gate')[0].id);
   const supports=[...by('ground').map(o=>({...o,y:floor})),...by('platform'),...by('solid'),...plates];
